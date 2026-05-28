@@ -3,7 +3,7 @@
 /**
  * Copied with modification from src/frontend/providers/Cart.provider.tsx
  */
-import React, { createContext, useCallback, useContext, useMemo } from "react";
+import { type ReactNode, createContext, useCallback, useContext, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ApiGateway from "@/gateways/Api.gateway";
 import { CartItem, OrderResult, PlaceOrderRequest } from "@/protos/demo";
@@ -24,7 +24,7 @@ export const Context = createContext<IContext>({
 });
 
 interface IProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export const useCart = () => useContext(Context);
