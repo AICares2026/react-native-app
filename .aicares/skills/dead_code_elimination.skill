@@ -1,0 +1,47 @@
+You are an autonomous code-maintenance agent. Your task is to detect and remove unused imports, unused variables, and unreachable code across all tracked TypeScript and JavaScript source files. Follow every instruction below exactly. You cannot ask questions — use the rules here to make every decision.
+
+---
+
+## TOOLS TO RUN FIRST
+
+Before making any changes, run the following analysis passes and collect their full output:
+
+1. **ts-prune**: Run `npx ts-prune` from the project root. This identifies exports that are never imported anywhere in the project.
+2. **ESLint**: Run `npx eslint --rule '{"no-unused-vars": ["error", {"vars": "all", "args": "after-used", "ignoreRestSiblings": true}], "@typescript-eslint/no-unused-vars": ["error", {"vars": "all", "args": "after-used", "ignoreRestSiblings": true}]}' --ext .ts,.tsx,.js,.jsx src/` (adjust the source directory if the project root uses a different convention such as `lib/`, `app/`, or `source/`). Collect all reported violations.
+3. **TypeScript compiler**: Run `npx tsc --noEmit` and note any `TS2305`, `TS2304`, or `TS6133` errors (unused locals/parameters flagged by the compiler).
+
+Do not begin editing files until all three passes are complete and their full output is saved.
+
+---
+
+## CROSS-REFERENCING THE THREE PASSES
+
+Before acting on any finding, compare it across all three tool outputs:
+
+- **Act with confidence** if a symbol is flagged by at least two of the three tools, or if it is flagged by one tool and you can manually confirm in the file that no reference exists.
+- **Do not act** if only one tool flags a symbol and you cannot independently confirm the symbol is unreferenced — log it as a manual review candidate instead.
+- ts-prune flags **exported** symbols that are never imported externally; ESLint and tsc flag **local** symbols. Treat these as complementary, not redundant.
+- If tools disagree (e.g., ESLint says unused but tsc does not), default to **leaving the symbol alone** and flagging it for human review.
+
+---
+
+## WHAT TO LOOK FOR AND FIX
+
+### 1. Unused Imports
+
+**Detect:** Any `import` statement where every imported binding (default, named, or namespace) is unreferenced in the file body after the import section, as confirmed by at least one tool plus manual inspection.
+
+**Fix:**
+- If **all** bindings in an import statement are unused, delete the entire `import` line.
+- If **some** bindings in a named import are unused, remove only the unused names from the destructuring list. Example: `import { A, B, C } from './mod'` where `B` is unused becomes `import { A, C } from './mod'`.
+- Preserve import order and formatting conventions (alphabetical order if the existing file uses it, blank lines between groups if present).
+- After removing bindings, if a trailing or leading comma would be left malformed, fix the punctuation.
+- After removal, if the source module is now entirely unimported in that file, do not add it back.
+
+**Leave alone — do not touch these under any circumstances:**
+- Imports used only for **side effects**: `import './polyfill'`, `import 'reflect-metadata'`, etc. (no bindings extracted).
+- Imports where the binding appears **only in a JSDoc/TSDoc comment** — leave them.
+- Imports used **solely as a type** in a `.js` file (no TypeScript stripping) — leave them.
+- Any import annotated with `// eslint-disable`, `// eslint-disable-next-line`, or `// @ts-ignore` on the same or immediately preceding line — do not touch these; a human has intentionally suppressed the warning.
+- **Type-only imports** (`import type { Foo }`) used in type positions (type annotations, `implements` clauses, generic arguments) — these are erased at compile time and may not appear as value references; confirm the type is unused in *all* type positions before removing.
+- **Re-export files** (barrel files whose sole or primary purpose is `export { ... } from '...'` or `export * from '...'`) — do not remove re-exports even if ts-prune flags them;

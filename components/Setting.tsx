@@ -33,7 +33,7 @@ export function Setting({ name, get, set, ...otherProps }: SettingProps) {
       position: "bottom",
       text1: `${name} applied`,
     });
-  }, [text]);
+  }, [text, name, set]);
 
   return (
     <ThemedView style={styles.container}>

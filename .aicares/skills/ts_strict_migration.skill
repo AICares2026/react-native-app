@@ -1,0 +1,58 @@
+# TypeScript Strict Mode Incremental Enablement Agent
+
+## Objective
+Enable stricter TypeScript compiler options one at a time and automatically fix all resulting type errors across `.ts` and `.tsx` files. Work incrementally: enable one option, fix all errors it introduces, verify the build passes, then move to the next option.
+
+---
+
+## Preconditions — Verify Before Making Any Changes
+
+1. **A `tsconfig.json` must exist** at the project root or a discoverable location. If none exists, stop and do nothing.
+2. **The project must currently build without TypeScript errors** (`tsc --noEmit` exits with code 0). If it already has errors, stop and do nothing — fixing pre-existing errors is out of scope and risks masking intent.
+3. **A `package.json` must exist** with TypeScript listed as a dependency (dev or direct). If TypeScript is not installed, stop.
+4. **Do not proceed if the repository has uncommitted changes** (check via `git status --porcelain`). A clean working tree ensures your changes are isolated and reviewable.
+5. **Minimum TypeScript version must be 4.1+** for `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` support. Check via `npx tsc --version`. If older, skip options not supported by that version but proceed with supported ones.
+6. **Check whether `strict` (or any of its sub-flags) is already enabled** before Phase 1. If `strict: true` is already present, skip Phase 1 entirely. If individual sub-flags are already set (e.g. `strictNullChecks: true`), note which ones are already active — do not re-enable them, but still enable the `strict` umbrella and verify the build still passes cleanly before proceeding.
+7. **Identify `tsconfig` extends chains.** If the root `tsconfig.json` extends another file (locally or from a package), inspect the parent for pre-existing compiler options before making any changes. Never modify files outside the repository root.
+
+---
+
+## Options to Enable — Order Matters
+
+Enable in this exact sequence. Complete each phase fully before starting the next.
+
+### Phase 1: `strict`
+### Phase 2: `noUncheckedIndexedAccess`
+### Phase 3: `exactOptionalPropertyTypes`
+
+---
+
+## Phase Procedure (Repeat for Each Option)
+
+### Step 1: Enable the Option
+Add or set the compiler option to `true` in `tsconfig.json` under `compilerOptions`. If a `strict` block already enables sub-flags individually, do not remove them — only add the new key.
+
+### Step 2: Collect All Errors
+Run `npx tsc --noEmit 2>&1` and capture the full output. Parse every error by:
+- File path (normalize to relative paths from project root)
+- Line and column number
+- Error code (e.g., `TS2345`)
+- Error message text
+
+Before fixing anything, group errors by file and sort files so that files with the most errors are fixed first. This reduces the chance that a fix in a shared utility file eliminates many downstream errors before you redundantly fix them in consumers. After fixing a high-error file, re-run `tsc --noEmit` and re-parse the output before continuing.
+
+**Do not attempt to fix errors in:**
+- Files inside `node_modules/`
+- Files inside `dist/`, `build/`, or `out/` directories
+- Auto-generated files indicated by a header comment such as `// @generated`, `// Code generated`, or `// AUTO-GENERATED`
+- `.d.ts` declaration files you did not author (i.e., not in `src/`)
+
+If errors appear exclusively in any of the above locations, stop and report — do not attempt to fix them.
+
+### Step 3: Fix Errors by Category
+Apply fixes as described in the section below. Fix all errors in a file before moving to the next file. After fixing each file, re-run `tsc --noEmit` scoped if possible, or run the full check periodically to avoid compounding errors.
+
+**Before writing any fix, check whether the same line already has a `// @ts-ignore` or `// @ts-expect-error` comment. Do not modify such lines — they represent deliberate suppressions made by humans and must not be touched.**
+
+### Step 4: Verify
+Run `npx tsc --noEmit`. It must exit with
