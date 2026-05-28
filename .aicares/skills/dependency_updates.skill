@@ -1,0 +1,57 @@
+## Skill: Update Outdated npm/yarn Dependencies
+
+### Objective
+Scan the repository for outdated npm or yarn dependencies in `package.json` files and update them to their latest compatible semver versions. Resolve any resulting lockfile conflicts. All changes must be safe, automated, and non-breaking by design.
+
+---
+
+### Step 1: Discover Target Files
+
+- Find all `package.json` files in the repository recursively.
+- **Skip** the following:
+  - Any `package.json` located inside a `node_modules` directory (at any depth).
+  - Any `package.json` that does not contain a `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies` field.
+  - Any `package.json` explicitly marked with `"skipAutoDependencyUpdates": true` (custom convention — check for this field before proceeding).
+  - Generated or vendor directories: `dist/`, `build/`, `.cache/`, `vendor/`, `.next/`, `.nuxt/`.
+  - Any `package.json` whose `"private": true` field is set AND which has no lockfile alongside it — this indicates an unpublished helper or scaffold that may not be actively maintained.
+
+---
+
+### Step 2: Determine the Package Manager
+
+For each discovered `package.json`, determine whether the project uses npm or yarn:
+
+- If a `yarn.lock` file exists in the same directory → use **yarn**.
+- If a `package-lock.json` file exists in the same directory → use **npm**.
+- If both exist → prefer **npm** (the presence of both is ambiguous; do not risk breaking a yarn workflow).
+- If neither exists → use **npm** as default but do not generate a lockfile if none existed before.
+- If a `pnpm-lock.yaml` exists → **skip this package.json entirely** (pnpm has distinct resolution behavior; do not attempt updates).
+- If a `bun.lockb` or `bun.lock` exists → **skip this package.json entirely** (Bun has distinct resolution behavior; do not attempt updates).
+- If the `package.json` contains a `"packageManager"` field (e.g., `"packageManager": "yarn@3.6.0"`), treat that as authoritative and override the lockfile-based detection above. If the specified package manager is not npm or yarn classic/berry, **skip this package.json entirely**.
+- If a `.npmrc` or `.yarnrc.yml` specifies a private registry or custom configuration, proceed but do not alter those configuration files.
+
+---
+
+### Step 3: Identify Outdated Dependencies
+
+For each eligible `package.json`, run the appropriate outdated check **from within the directory containing that `package.json`** (not the repository root):
+
+- **npm**: `npm outdated --json`
+- **yarn classic (v1)**: `yarn outdated --json`
+- **yarn berry (v2+)**: `yarn info <package> --json` per dependency (there is no non-interactive bulk outdated command). Alternatively, if the project has `@yarnpkg/plugin-outdated` installed, use `yarn outdated --json`.
+
+From the output, collect all packages where:
+- The **current installed version** differs from the **latest** version that satisfies the existing semver range declared in `package.json`, OR
+- The **declared range** in `package.json` would resolve to a version older than the latest available version that is still **semver-compatible** (i.e., respects major version boundaries).
+
+**Before collecting results, verify the outdated command itself succeeded.** If it exits with a non-zero code for reasons other than "there are outdated packages" (e.g., network error, registry unavailable, malformed `package.json`), abort processing for that file and log the error. Do not proceed with partial or empty output.
+
+---
+
+### Step 4: Define What "Latest Compatible" Means
+
+Apply the following rules strictly:
+
+1. **Respect major version boundaries.** Never automatically bump a dependency across a major version (e.g., do not change `^2.x.x` to `^3.x.x`). Major bumps can include breaking API changes and require human review.
+2. **Minor and patch updates within the declared range** — update freely (e.g., `^1.2.0` → `^1.9.0`).
+3. **Pinned exact versions** (
