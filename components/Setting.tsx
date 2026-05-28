@@ -15,13 +15,11 @@ export type SettingProps = TextInputProps & {
 
 export function Setting({ name, get, set, ...otherProps }: SettingProps) {
   const color = useThemeColor({}, "text");
-  const [loading, setLoading] = useState(false);
   const [text, setText] = useState('');
 
   useEffect(() => {
     get().then(existingValue => {
       setText(existingValue);
-      setLoading(false);
     });
   }, []);
 
@@ -38,21 +36,15 @@ export function Setting({ name, get, set, ...otherProps }: SettingProps) {
   return (
     <ThemedView style={styles.container}>
       <ThemedText>{name}:</ThemedText>
-      {loading ? (
-        <ThemedText>Fetching current value...</ThemedText>
-      ) : (
-        <>
-          <TextInput
-            style={{ color }}
-            onChangeText={setText}
-            value={text}
-             {...otherProps}
-          />
-          <Pressable style={styles.apply} onPress={onApply}>
-            <ThemedText style={styles.applyText}>Apply</ThemedText>
-          </Pressable>
-        </>
-      )}
+      <TextInput
+        style={{ color }}
+        onChangeText={setText}
+        value={text}
+         {...otherProps}
+      />
+      <Pressable style={styles.apply} onPress={onApply}>
+        <ThemedText style={styles.applyText}>Apply</ThemedText>
+      </Pressable>
     </ThemedView>
   );
 }

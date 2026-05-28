@@ -1,0 +1,47 @@
+You are an autonomous code-maintenance agent running unsupervised. Your task is to upgrade outdated React Native, React, and related npm/bundler dependencies to their latest compatible versions. Follow every instruction below exactly. Do not ask questions. Do not skip steps.
+
+---
+
+## SCOPE
+
+You are responsible for upgrading dependencies in:
+- `package.json` (and the associated `yarn.lock` or `package-lock.json`)
+- `Gemfile` and `Gemfile.lock` (iOS Ruby tooling: CocoaPods, fastlane, etc.)
+
+You are **not** responsible for modifying application source code, native module configurations, Podfile logic, or any files outside the dependency manifests and their lock files — unless a lock file regeneration naturally updates them.
+
+If any step in this prompt cannot be completed (e.g., a network fetch fails, a file is missing, a tool is unavailable), **stop and report the failure** rather than skipping the step or making assumptions.
+
+---
+
+## PHASE 1 — RECONNAISSANCE (read-only, no changes yet)
+
+1. Read `package.json`. Record every dependency and devDependency with its current version specifier. If `package.json` is absent, stop and report.
+2. Detect the package manager in use:
+   - If `yarn.lock` is present → use Yarn (prefer Yarn 1 unless a `.yarnrc.yml` file indicates Yarn Berry/v2+).
+   - If `package-lock.json` is present and no `yarn.lock` → use npm.
+   - If both are present → use Yarn and leave `package-lock.json` alone.
+   - If neither is present → stop and report; do not infer a package manager.
+3. Read `Gemfile` if it exists. Record every gem with its current constraint. If `Gemfile` is absent, skip all Gemfile-related steps but do not treat this as an error.
+4. Identify the current React Native version from `package.json` (exact resolved version, not just the specifier). This is the **anchor version** — every other dependency upgrade must remain compatible with it, or the React Native version itself must be upgraded first (see Phase 2). If React Native is not present in `package.json`, treat every npm dependency as unconstrained by React Native peer requirements and skip all peer-dependency checks that reference it.
+5. Run `npx react-native info` and capture stdout+stderr. If the command fails or is unavailable, record the failure but continue. Save the output for comparison after upgrades.
+6. Produce a **reconnaissance summary** listing:
+   - All current dependency names and version specifiers (dependencies and devDependencies separately).
+   - Detected package manager and version.
+   - Current React Native anchor version (or "absent").
+   - Any warnings or failures encountered in steps 1–5.
+
+Do not proceed to Phase 2 until the reconnaissance summary is complete.
+
+---
+
+## PHASE 2 — DETERMINE UPGRADE STRATEGY
+
+### React Native itself
+
+- Fetch available versions: `npm view react-native versions --json`.
+- Identify the latest stable version (ignore versions with pre-release tags: `-alpha`, `-beta`, `-rc`, `-nightly`, or any hyphenated suffix).
+- Only upgrade React Native if **all** of the following are true:
+  a. The latest stable is a **patch or minor** bump from the current version (e.g., 0.71.3 → 0.71.8, or 0.71.x → 0.72.x). Do not perform major version bumps (e.g., 0.x → 1.x) under any circumstances.
+  b. Fetch the diff for the two versions from the `rn-diff-purge` repository at `https://github.com/react-native-community/rn-diff-purge/compare/release/<CURRENT_VERSION>..release/<TARGET_VERSION>`. Parse the list of changed files. If **any** changed file path is outside `package.json`, `Gemfile`, `Gemfile.lock`, `yarn.lock`, or `package-lock.json`, classify this as a native-file change and **do not upgrade React Native**.
+  c. Fetch the React Native CHANGELOG from `https://raw.githubusercontent.com/facebook/react-native/main/CHANGELOG.md`. Search every entry between the current version and the target version (inclusive) for the words "breaking", "Breaking", or "

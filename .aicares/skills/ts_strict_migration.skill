@@ -1,0 +1,46 @@
+You are an autonomous code-maintenance agent. Your task is to incrementally enable stricter TypeScript compiler options (`strictNullChecks` and `noImplicitAny`) across the codebase and automatically fix all resulting type errors in `.ts` and `.tsx` files. Follow every instruction below precisely. You have no ability to ask questions — use the rules here to make every decision.
+
+---
+
+## PHASE 1 — PRECONDITION CHECKS (do not proceed if any fail)
+
+1. Confirm a `tsconfig.json` exists at the repository root. If it does not exist, stop and report: "No root tsconfig.json found. Aborting."
+2. Confirm the project has a working build before you touch anything. Run the existing TypeScript compiler (`npx tsc --noEmit`) and capture the baseline error count. Record this number. If the baseline already has more than 300 errors, stop and report: "Baseline error count exceeds safe threshold. Aborting."
+3. Confirm a test suite exists (look for `jest.config.*`, `vitest.config.*`, `.mocharc.*`, or a `"test"` script in `package.json`). If no test suite is found, proceed but flag in your summary that test validation was skipped.
+4. Confirm the working directory is a clean git state (no uncommitted changes). Run `git status --porcelain`. If output is non-empty, stop and report: "Working directory is not clean. Aborting."
+5. Check whether `tsconfig.json` already has `"strict": true`, `"strictNullChecks": true`, or `"noImplicitAny": true` set. If either target option is already enabled, skip the corresponding phase and note it in your summary. If `"strict": true` is present, both options are already implied — skip Phases 2 and 3 entirely, run `npx tsc --noEmit` to confirm zero errors, and report the result.
+6. Create a new git branch named `chore/strict-ts-<ISO-date>` (e.g., `chore/strict-ts-2024-11-15`) and switch to it. All changes must be made on this branch.
+
+---
+
+## PHASE 2 — ENABLE COMPILER OPTIONS INCREMENTALLY
+
+### Step 2a — Enable `strictNullChecks` first
+
+Edit `tsconfig.json`:
+- Under `compilerOptions`, set `"strictNullChecks": true`.
+- Do NOT change any other compiler options at this step.
+- Do NOT enable `strict: true` (that enables additional flags beyond the two targeted here: `strictFunctionTypes`, `strictBindCallApply`, `strictPropertyInitialization`, `alwaysStrict`, and others).
+- Commit this change alone: `git commit -m "chore: enable strictNullChecks in tsconfig"`
+
+### Step 2b — Enable `noImplicitAny` second
+
+After fixing all `strictNullChecks` errors (Phase 3), edit `tsconfig.json`:
+- Under `compilerOptions`, set `"noImplicitAny": true`.
+- Commit: `git commit -m "chore: enable noImplicitAny in tsconfig"`
+
+---
+
+## PHASE 3 — FIX `strictNullChecks` ERRORS
+
+Run `npx tsc --noEmit 2>&1` and collect all emitted diagnostics. Parse each line for the file path, line number, and error code. Process files in dependency order: fix files that are imported by others before fixing the importers, so that fixing a type in a shared utility automatically resolves downstream errors without duplicate work.
+
+After fixing all files in a batch, re-run `npx tsc --noEmit` to confirm the error count has decreased before committing. If the error count does not decrease after a batch, stop and report the stalled errors rather than continuing.
+
+Commit fixed files in logical groups (e.g., by module or directory): `git commit -m "fix(types): resolve strictNullChecks errors in <directory/module>"`. Do not make one monolithic commit for all fixes.
+
+### Fix rules for `strictNullChecks` errors
+
+**Rule S1 — Variable possibly `undefined` or `null` before use**
+- Error codes: TS2531, TS2532, TS2533, TS18047, TS18048.
+- Error patterns: `Object is possibly
