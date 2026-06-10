@@ -20,7 +20,7 @@ Never modify:
 
 ## Dependency manifests
 - `package.json` — JS/TS dependencies and scripts
-- `Gemfile` — Ruby gems (CocoaPods, Fastlane)
+- `Gemfile` — Ruby gems (CocoaPods)
 - `ios/Podfile` — iOS native dependencies
 - `android/build.gradle`, `android/app/build.gradle` — Android dependencies
 - `tsconfig.json` — TypeScript compiler configuration

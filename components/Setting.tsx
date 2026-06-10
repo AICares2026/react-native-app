@@ -21,7 +21,7 @@ export function Setting({ name, get, set, ...otherProps }: SettingProps) {
     get().then(existingValue => {
       setText(existingValue);
     });
-  }, []);
+  }, [get]);
 
   const onApply = useCallback(async () => {
     await set(text);
@@ -31,7 +31,7 @@ export function Setting({ name, get, set, ...otherProps }: SettingProps) {
       position: "bottom",
       text1: `${name} applied`,
     });
-  }, [text]);
+  }, [set, text, name]);
 
   return (
     <ThemedView style={styles.container}>
