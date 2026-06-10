@@ -11,7 +11,7 @@ in a React Native environment.
 Start the OpenTelemetry demo from the root of this repo:
 
 ```bash
-cd ../..
+cd ../..  
 make start # or start-minimal
 ```
 
@@ -86,14 +86,7 @@ by hitting the Play button or from the menu using Product->Run.
 ### Build within a container
 
 For Android builds you can produce an apk using Docker without requiring the dev
-tools to be installed on your host. From this repository root run the
-following command.
-
-```bash
-make build-react-native-android
-```
-
-Or directly from this folder using.
+tools to be installed on your host. From this folder run:
 
 ```bash
 docker build -f android.Dockerfile --platform=linux/amd64 --output=. .

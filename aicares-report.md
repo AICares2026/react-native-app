@@ -1,17 +1,36 @@
-# AICares Report — 2026-05-28 14:45 UTC
-**Branch:** `aicares/2026-05-28-223822-nightly`
+# AICares Report — 2026-06-10 14:52 UTC
+**Branch:** `aicares/2026-06-10-144116-nightly`
 
 ## Skills
 
-### `code_quality` — 1 file(s) changed
-> No changes required — there are no Python files for pylint to analyse, and a full manual review of all TypeScript/TSX sources found no unused imports, dead code, unreachable blocks, or multi-line commented-out code without TODO/FIXME markers.
-- `gateways/Session.gateway.ts`
+### `code_quality` — no changes
+- ⚠️ Claude returned malformed JSON
 
 ### `cve_scan` — no changes
+> No vulnerabilities found.
+
+### `dependency_freshness` — no changes
+- ⚠️ Claude returned malformed JSON
+
+### `doc_drift` — 2 file(s) changed
+> No changes required. All verifiable claims in README.md and AGENTS.md — env vars, npm scripts, file paths, CLI commands, and generated-file notes — are accurate and consistent with the current codebase.
+- `AGENTS.md`
+- `README.md`
+
+### `dockerfile_hardening` — no changes
 > No changes required.
 
+### `frontend_security_headers` — no changes
+> No changes required — the repository is a React Native mobile client app with no in-scope server configuration files (nginx, Next.js, Express, .htaccess, or helmet) to audit for HTTP security headers.
+
+### `html_meta_security` — no changes
+> No changes required — this is a React Native/Expo mobile app with no HTML document shell; no `<html>`/`<head>` template files exist to which security meta tags could be applied.
+
 ### `security` — no changes
-> No vulnerabilities found
+> Removed hardcoded credit card number and CVV from CheckoutForm default values to prevent accidental credential exposure.
+
+### `unused_dependencies` — no changes
+- ⚠️ Claude returned malformed JSON
 
 ### `dead_code_elimination` — no changes
 - ⚠️ Claude returned malformed JSON
@@ -26,6 +45,6 @@
 
 | | Tokens |
 |---|---|
-| Input | 3,361,292 |
-| Output | 19,763 |
-| **Total** | **3,381,055** |
+| Input | 4,048,672 |
+| Output | 39,747 |
+| **Total** | **4,088,419** |
